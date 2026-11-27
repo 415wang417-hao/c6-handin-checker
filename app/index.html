@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>交卷官 · 交之前先自己批一遍</title>
+<meta name="description" content="把要交的作业贴进来，AI 按评分标准逐条挑刺：给分、找红牌、列出最该改的三件事，还能顺手补齐 AI 日志和复盘。" />
+<meta name="theme-color" content="#f7f3ec" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="交卷官 · 交之前先自己批一遍" />
+<meta property="og:description" content="把你的交付物贴进来，AI 按评分标准逐维打分、找红牌、给原文证据，还能顺手补齐缺的那份文档。" />
+<meta property="og:image" content="https://handin-check.app.workbuddy.host/assets/og.png" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23c0392b'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23fff' font-family='serif'%3E%E6%89%B9%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="./" aria-label="交卷官首页">
+    <span class="brand-seal" aria-hidden="true">批</span>
+    <span class="brand-text">
+      <strong>交卷官</strong>
+      <em>HAND-IN CHECKER</em>
+    </span>
+  </a>
+  <div class="topbar-right">
+    <label class="model-pick" for="modelSelect">
+      <span>模型</span>
+      <select id="modelSelect" aria-label="选择模型">
+        <option value="">加载中…</option>
+      </select>
+    </label>
+    <button class="ghost-btn" id="btnSample" type="button">看看示例</button>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- ============ 视图一：交卷 ============ -->
+  <section id="composeView" class="view">
+    <div class="hero">
+      <h1>交之前，先自己批一遍。</h1>
+      <p class="hero-sub">
+        把你的交付物贴进来，交卷官按评分标准逐条对照，给出分数、红牌预警，和<strong>最该改的三件事</strong>。
+        需要的话，顺手把缺的那份文档也写出来。
+      </p>
+      <ol class="hero-steps">
+        <li><b>1</b> 贴交付物</li>
+        <li><b>2</b> 选评分标准</li>
+        <li><b>3</b> 拿判决书</li>
+      </ol>
+    </div>
+
+    <div class="compose-grid">
+      <div class="card compose-card">
+
+        <div class="field">
+          <div class="field-head">
+            <span class="field-label">评分标准</span>
+            <button class="link-btn" id="btnToggleRubric" type="button" aria-expanded="false">查看细则</button>
+          </div>
+          <div class="chips" id="rubricChips" role="radiogroup" aria-label="选择评分标准"></div>
+          <div class="rubric-preview" id="rubricPreview" hidden></div>
+          <div class="field" id="customRubricWrap" hidden>
+            <textarea id="customRubric" rows="5" placeholder="把你自己/课程给的评分标准贴进来，例如：&#10;- 需求理解 20 分：……&#10;- 工程质量 30 分：……"></textarea>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span class="field-label">交付物内容</span>
+            <span class="hint" id="charCount">0 字</span>
+          </div>
+          <div class="drop-zone" id="dropZone">
+            <textarea id="submission" rows="12"
+              placeholder="把提交说明、README、AI 日志、项目简介…… 能贴的都贴进来。&#10;&#10;支持直接拖入 .md / .txt 文件（可多个）。&#10;材料越完整，判得越准；只有一句话也能批，但分数会很难看。"></textarea>
+            <div class="drop-veil" id="dropVeil" aria-hidden="true">松手，我把文件加进来</div>
+          </div>
+          <div class="field-foot">
+            <div class="file-actions">
+              <button class="ghost-btn small" id="btnUpload" type="button">＋ 添加文件</button>
+              <input type="file" id="fileInput" accept=".md,.markdown,.txt,.json,.csv,.html,.js,.py" multiple hidden />
+              <button class="ghost-btn small" id="btnClear" type="button">清空</button>
+            </div>
+            <span class="hint" id="fileList"></span>
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <button class="primary-btn" id="btnAnalyze" type="button">
+            <span>开始批改</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <p class="submit-note">不登录、不注册、不保存你的内容 · 一次批改约 20–40 秒</p>
+        </div>
+      </div>
+
+      <aside class="card side-card">
+        <h2 class="side-title">交卷官会看什么</h2>
+        <ul class="side-list" id="sideList"></ul>
+        <div class="side-quote">
+          <p>“分数不是重点，<br />重点是它能不能指出你没想到的那条。”</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 视图二：批阅中 ============ -->
+  <section id="analyzingView" class="view" hidden>
+    <div class="card analyzing-card">
+      <div class="scan-wrap">
+        <div class="scan-paper" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <i class="scan-line"></i>
+        </div>
+      </div>
+      <h2 id="analyzingTitle">正在批改…</h2>
+      <p class="analyzing-sub" id="analyzingHint">正在通读你的交付物</p>
+      <ul class="progress-steps" id="progressSteps">
+        <li data-step="0"><i></i><span>通读材料，标注证据</span></li>
+        <li data-step="1"><i></i><span>对照评分标准逐维打分</span></li>
+        <li data-step="2"><i></i><span>撰写判决书与改进清单</span></li>
+      </ul>
+      <div class="analyzing-foot">
+        <span class="token-count" id="tokenCount">0 字</span>
+        <button class="ghost-btn small" id="btnCancelAnalyze" type="button">中止</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 视图三：判决书 ============ -->
+  <section id="reportView" class="view" hidden>
+    <div class="report-bar">
+      <button class="ghost-btn small" id="btnBack" type="button">← 重新批一份</button>
+      <div class="report-bar-right">
+        <button class="ghost-btn small" id="btnCopyReport" type="button">复制结论</button>
+        <button class="ghost-btn small" id="btnDownloadReport" type="button">下载报告 .md</button>
+      </div>
+    </div>
+
+    <div class="card score-card">
+      <div class="score-left">
+        <div class="score-line">
+          <span class="score-num" id="scoreValue">--</span>
+          <span class="score-max">/100</span>
+          <span class="grade-badge" id="gradeBadge">—</span>
+        </div>
+        <p class="verdict" id="verdict"></p>
+        <p class="score-what" id="scoreWhat"></p>
+        <p class="score-meta" id="scoreMeta"></p>
+      </div>
+      <div class="score-right">
+        <div id="radarWrap" class="radar-wrap"></div>
+      </div>
+      <span class="seal" id="sealStamp" aria-hidden="true">已批</span>
+    </div>
+
+    <div id="redFlagBlock" class="redflag-block" hidden></div>
+
+    <div class="card block">
+      <h2 class="block-title"><span class="idx">一</span>五个维度，逐条对</h2>
+      <div class="dim-list" id="dimList"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card block">
+        <h2 class="block-title"><span class="idx">二</span>值得留住的地方</h2>
+        <ul class="tick-list" id="highlightList"></ul>
+      </div>
+      <div class="card block">
+        <h2 class="block-title"><span class="idx">三</span>先改这三件</h2>
+        <ol class="fix-list" id="fixList"></ol>
+      </div>
+    </div>
+
+    <div class="card block" id="missingBlock" hidden>
+      <h2 class="block-title"><span class="idx">四</span>缺失的交付物</h2>
+      <div class="missing-list" id="missingList"></div>
+    </div>
+
+    <div class="card block">
+      <h2 class="block-title"><span class="idx">五</span>缺哪份文档，我帮你起个草</h2>
+      <p class="block-sub">基于你的材料和上面的判决生成初稿，里面会标出 <code>[[待你确认]]</code> 的地方——那些数字和细节只有你知道，别照抄。</p>
+      <div class="doc-actions" id="docActions"></div>
+      <div class="doc-output" id="docOutput" hidden>
+        <div class="doc-output-head">
+          <span id="docOutputTitle">草稿</span>
+          <div class="doc-output-btns">
+            <button class="ghost-btn small" id="btnCopyDoc" type="button">复制</button>
+            <button class="ghost-btn small" id="btnDownloadDoc" type="button">下载 .md</button>
+            <button class="ghost-btn small" id="btnCloseDoc" type="button">收起</button>
+          </div>
+        </div>
+        <div class="doc-preview md" id="docPreview" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="card block chat-block">
+      <h2 class="block-title"><span class="idx">六</span>不服？问它</h2>
+      <p class="block-sub">评审官记得刚才那份材料和判决，可以直接追问：「第三维为什么只给 12 分」「给个更狠的改法」。</p>
+      <div class="chat-log" id="chatLog" aria-live="polite"></div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" autocomplete="off" placeholder="追问评审官…" maxlength="500" />
+        <button class="primary-btn small" id="chatSend" type="submit">追问</button>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>交卷官 · AI 批改仅供参考，最终以人工评审为准。</p>
+  <p class="footer-dim">内容仅用于本次批改，不写入任何数据库 · 模型服务由托管云服务转发，前端不含任何密钥</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/cloud.js"></script>
+<script src="assets/js/prompts.js"></script>
+<script src="assets/js/report.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
