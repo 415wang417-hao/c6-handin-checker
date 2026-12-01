@@ -80,6 +80,7 @@
 
   async function probeProxy() {
     if (!/^https?:$/.test(global.location.protocol)) return null;
+    if (/\.github\.io$/i.test(global.location.hostname)) return null;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 1800);
     try {
