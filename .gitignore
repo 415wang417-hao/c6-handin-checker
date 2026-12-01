@@ -3,3 +3,7 @@ node_modules/
 Thumbs.db
 *.log
 .tools/
+.env
+.env.*
+!.env.example
+.vercel/

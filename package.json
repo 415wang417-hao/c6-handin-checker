@@ -1,0 +1,10 @@
+{
+  "name": "c6-handin-checker",
+  "version": "2.0.0",
+  "description": "交卷官 · Hand-in Checker —— 交之前先自己批一遍的 AI 交付物体检 Web App",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "license": "MIT"
+}
