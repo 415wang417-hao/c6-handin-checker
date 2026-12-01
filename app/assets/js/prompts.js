@@ -267,8 +267,87 @@
     return SYSTEM_CHAT + '\n\n【本次判决简报】\n' + reportBrief;
   }
 
+  /** 离线演示报告：仅当用户未配置密钥且主动点「体验演示报告」时用于预览界面效果 */
+  const DEMO_REPORT = {
+    totalScore: 22,
+    grade: 'D',
+    verdict: '未部署上线、Key 硬编码在前端且无 AI 日志与复盘，当前只能算本地半成品。',
+    oneLineWhat: '一个本地运行的 CSV 单词卡片生成网页',
+    dimensions: [
+      {
+        id: 'productQuality',
+        label: '产品完成度',
+        score: 9,
+        max: 25,
+        judgement: '有基础输入输出设想，但只能跑在 localhost:5173，别人点开链接无法使用，移动端也未适配。',
+        evidence: '链接：http://localhost:5173/ （在我电脑上跑得很好，还没部署）',
+        fixes: [
+          { priority: 'P0', text: '把前端部署到 GitHub Pages 或 Vercel，拿到可公开访问的 HTTPS 链接' },
+          { priority: 'P1', text: '在 390px 移动端视口自查排版与按钮触控尺寸' }
+        ]
+      },
+      {
+        id: 'technicalExecution',
+        label: '技术实现',
+        score: 6,
+        max: 20,
+        judgement: '触发严重安全隐患：把 OpenAI API Key 直接硬编码在前端 HTML 第 88 行，一旦公开仓库即刻泄露。',
+        evidence: 'key 直接写在 index.html 第 88 行，这样方便调试。',
+        fixes: [
+          { priority: 'P0', text: '立即删除硬编码密钥并吊销旧 Key，改为后端环境变量或用户自填存储' },
+          { priority: 'P1', text: '拆分状态与接口模块，补全请求异常提示与 loading 状态' }
+        ]
+      },
+      {
+        id: 'artifactCompleteness',
+        label: '产物完整性',
+        score: 3,
+        max: 15,
+        judgement: '缺少 README、演示视频、拿来说明及公开仓库链接，外部评审无法核验与运行。',
+        evidence: 'README 还没写，想着功能做完再补。',
+        fixes: [
+          { priority: 'P0', text: '按命名规范补齐 README、app链接.md、repo链接.md 与 demo 视频' }
+        ]
+      },
+      {
+        id: 'aiUsage',
+        label: 'AI 使用质量',
+        score: 4,
+        max: 20,
+        judgement: '属于典型的一句话生成后仅微调样式，缺少提示词迭代与多轮调试留痕。',
+        evidence: '基本就是把需求一次性丢给 Claude，让它把整个页面写出来',
+        fixes: [
+          { priority: 'P0', text: '按阶段补写 AI 使用日志，记录真实提示词、人工决策与返工过程' }
+        ]
+      },
+      {
+        id: 'reflectionQuality',
+        label: '复盘质量',
+        score: 0,
+        max: 20,
+        judgement: '复盘只有空泛口号，没有事实回顾、问题拆解与可验证的改进动作。',
+        evidence: '这次学到了很多，下次继续努力。',
+        fixes: [
+          { priority: 'P0', text: '用 Keep / Problem / Try 结构写出 3 条具体问题与下次验收标准' }
+        ]
+      }
+    ],
+    redFlags: [
+      { id: 'missing_artifacts', title: '核心交付物缺失', why: '未部署线上地址，且缺少 README、演示视频与仓库链接。', fix: '立即部署并补齐五项核心交付文件。' },
+      { id: 'no_ai_log', title: '无 AI 使用记录 / AAR', why: '只有一句过程概括与口号式复盘，没有可核验的日志与 AAR。', fix: '按阶段梳理真实 prompt、踩坑与改进方案。' },
+      { id: 'one_shot_ai', title: '一句话指令直接提交、无迭代', why: '一次性生成整页后仅微调样式，缺乏工程化迭代证据。', fix: '补充模块拆分、真机测试和问题修复记录。' }
+    ],
+    highlights: ['功能目标清晰（上传 CSV 生成单词记忆卡），用户 30 秒内能看懂用途'],
+    topFixes: [
+      '立刻移除 index.html 第 88 行的硬编码 Key，改为环境变量代理或用户浏览器自填',
+      '部署到 Vercel / GitHub Pages 获取公开链接，并录制 30–60 秒真机演示视频',
+      '补齐 README、AI 使用日志、拿来说明与 AAR 复盘（含具体踩坑细节）'
+    ],
+    missingArtifacts: ['可公开访问的线上 URL', 'README.md', 'Demo 视频 (30-60s)', 'GitHub 仓库链接', 'AI 使用日志', '拿来说明']
+  };
+
   global.Prompts = {
-    RUBRICS, SAMPLE, DOC_TYPES,
+    RUBRICS, SAMPLE, DOC_TYPES, DEMO_REPORT,
     SYSTEM_ANALYZE, SYSTEM_DOC,
     buildAnalyzePrompt, buildDocPrompt, chatSystem, rubricBlock
   };

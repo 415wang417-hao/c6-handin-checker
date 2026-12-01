@@ -136,24 +136,82 @@
     });
   }
 
-  /* ================= 模型 ================= */
+  /* ================= 模型与 API 配置 ================= */
+
+  function syncApiBadge() {
+    const btn = $('#btnApiConfig');
+    const lbl = $('#apiConfigLabel');
+    if (!btn || !lbl) return;
+    const eng = global.Cloud.getEngine();
+    const ready = global.Cloud.isReady();
+    btn.classList.toggle('is-ready', ready);
+    if (eng === 'proxy') {
+      lbl.textContent = '服务端代理 · 免密';
+    } else if (eng === 'workbuddy') {
+      lbl.textContent = '云服务 · 免密';
+    } else if (ready) {
+      const cfg = global.Cloud.readDirectConfig();
+      const preset = global.APP_CONFIG.presets[cfg.preset];
+      lbl.textContent = (preset ? preset.label.split('（')[0] : 'API') + ' · 已配 Key';
+    } else {
+      lbl.textContent = '配置 Key';
+    }
+  }
+
+  function applyPresetToModal(presetKey) {
+    const preset = global.APP_CONFIG.presets[presetKey] || global.APP_CONFIG.presets.qwen;
+    if (preset.baseUrl) $('#apiBaseUrl').value = preset.baseUrl;
+    if (preset.defaultModel) $('#apiModelInput').value = preset.defaultModel;
+    $('#apiKeyHint').textContent = preset.keyHint || '';
+  }
+
+  function openApiModal() {
+    const cfg = global.Cloud.readDirectConfig();
+    const eng = global.Cloud.getEngine();
+    $('#apiPreset').value = cfg.preset || 'qwen';
+    $('#apiBaseUrl').value = cfg.baseUrl || '';
+    $('#apiKeyInput').value = cfg.apiKey || '';
+    $('#apiModelInput').value = cfg.model || 'qwen-plus';
+    const preset = global.APP_CONFIG.presets[cfg.preset] || global.APP_CONFIG.presets.qwen;
+    $('#apiKeyHint').textContent = preset.keyHint || '';
+    $('#apiModalDesc').innerHTML = eng === 'proxy'
+      ? '当前已检测到 <strong>服务端环境变量代理</strong>（免填 Key 即可使用）。如需临时改用你自己的千问 / OpenAI 密钥，可在下方切换配置（仅本地预览）。'
+      : '未检测到服务端环境变量代理时，可在此填写你自己的 <strong>通义千问（阿里云百炼）</strong> 或 OpenAI 兼容 API Key，直接发起真实 AI 批改与追问。';
+    $('#apiModal').hidden = false;
+    setTimeout(() => {
+      if (!$('#apiKeyInput').value) $('#apiKeyInput').focus();
+    }, 30);
+  }
+
+  function closeApiModal() {
+    $('#apiModal').hidden = true;
+  }
 
   async function loadModels() {
     const sel = $('#modelSelect');
     try {
       const models = await global.Cloud.listModels();
       state.models = models;
+      syncApiBadge();
       if (!models.length) {
         sel.innerHTML = '<option value="">暂无可用模型</option>';
-        toast('当前没有可用的模型，稍后再试', 'error');
+        toast('当前没有可用的模型，请检查 API 配置', 'error');
         return;
       }
       sel.innerHTML = models.map((m) =>
         '<option value="' + escapeHtml(m.id) + '">' + escapeHtml(m.name || m.id) + '</option>').join('');
-      const preferred = models.find((m) => /flash|mini|haiku|lite/i.test(m.id)) || models[0];
+      const directCfg = global.Cloud.readDirectConfig();
+      let preferred = null;
+      if (global.Cloud.getEngine() === 'direct' && directCfg.model) {
+        preferred = models.find((m) => m.id === directCfg.model);
+      }
+      if (!preferred) {
+        preferred = models.find((m) => /qwen-plus|flash|mini|haiku|lite/i.test(m.id)) || models[0];
+      }
       state.model = preferred.id;
       sel.value = preferred.id;
     } catch (err) {
+      syncApiBadge();
       sel.innerHTML = '<option value="">模型加载失败</option>';
       toast(global.Cloud.humanize(err), 'error');
     }
@@ -212,6 +270,11 @@
     if (state.rubricId === 'custom' && !($('#customRubric').value || '').trim()) {
       toast('选了自定义标准，但标准还没贴进来', 'error');
       $('#customRubric').focus();
+      return;
+    }
+    if (!global.Cloud.isReady()) {
+      openApiModal();
+      toast('请先填写千问 / OpenAI Key，或点「先看演示预览」', 'error');
       return;
     }
     if (!state.model) {
@@ -296,6 +359,7 @@
 
     state.busy = false;
     state.analyzeCtrl = null;
+    state.demoMode = false;
     state.report = data;
     state.meta = {
       rubricName: P.RUBRICS[state.rubricId].name,
@@ -304,9 +368,34 @@
     };
     state.chat = [];
     $('#chatLog').innerHTML = '';
+    $('#demoBanner').hidden = true;
     global.Report.render(data, state.meta);
     resetDocPanel();
     showView('reportView');
+  }
+
+  function runDemoPreview() {
+    if (!($('#submission').value || '').trim()) {
+      setRubric('c6');
+      $('#submission').value = P.SAMPLE;
+      syncCount();
+      saveDraft();
+    }
+    const data = global.Report.parse(JSON.stringify(P.DEMO_REPORT));
+    state.demoMode = true;
+    state.report = data;
+    state.meta = {
+      rubricName: 'C6 · Web App（演示预览）',
+      time: new Date().toLocaleString('zh-CN', { hour12: false }),
+      chars: ($('#submission').value || '').trim().length
+    };
+    state.chat = [];
+    $('#chatLog').innerHTML = '';
+    $('#demoBanner').hidden = false;
+    global.Report.render(data, state.meta);
+    resetDocPanel();
+    showView('reportView');
+    toast('已进入演示预览模式；配置 API Key 后可对任意材料实时 AI 批改');
   }
 
   /* ================= 文档生成 ================= */
@@ -325,6 +414,11 @@
 
   async function generateDoc(kind) {
     if (!state.report) return;
+    if (!global.Cloud.isReady()) {
+      openApiModal();
+      toast('补齐文档需要调用实时模型，请先配置 API Key', 'error');
+      return;
+    }
     if (state.docCtrl) state.docCtrl.abort();
     const ctrl = new AbortController();
     state.docCtrl = ctrl;
@@ -398,6 +492,11 @@
   async function ask(text) {
     const q = String(text || '').trim();
     if (!q || !state.report || !state.model) return;
+    if (!global.Cloud.isReady()) {
+      openApiModal();
+      toast('追问评审官需要调用实时模型，请先配置 API Key', 'error');
+      return;
+    }
     pushMsg('user', q);
     const bubble = pushMsg('ai', '…');
     const ctrl = new AbortController();
@@ -478,11 +577,64 @@
       }
     });
 
-    // 模型切换
-    $('#modelSelect').addEventListener('change', (e) => { state.model = e.target.value; });
+    // 模型切换与 API 配置
+    $('#modelSelect').addEventListener('change', (e) => {
+      state.model = e.target.value;
+      if (global.Cloud.getEngine() === 'direct' && state.model) {
+        const cur = global.Cloud.readDirectConfig();
+        global.Cloud.saveDirectConfig(Object.assign({}, cur, { model: state.model }));
+      }
+    });
+    $('#btnApiConfig').addEventListener('click', openApiModal);
+    $('#btnBannerConfig').addEventListener('click', openApiModal);
+    $('#btnCloseModal').addEventListener('click', closeApiModal);
+    $('#apiModal').addEventListener('click', (e) => {
+      if (e.target === $('#apiModal')) closeApiModal();
+    });
+    $('#apiPreset').addEventListener('change', (e) => applyPresetToModal(e.target.value));
+    $('#btnToggleKeyVis').addEventListener('click', () => {
+      const inp = $('#apiKeyInput');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      $('#btnToggleKeyVis').textContent = show ? '隐藏' : '显示';
+    });
+    $('#btnSaveApi').addEventListener('click', async () => {
+      const btn = $('#btnSaveApi');
+      const next = {
+        preset: $('#apiPreset').value,
+        baseUrl: $('#apiBaseUrl').value.trim(),
+        apiKey: $('#apiKeyInput').value.trim(),
+        model: $('#apiModelInput').value.trim() || 'qwen-plus'
+      };
+      btn.disabled = true;
+      btn.textContent = '测试连接中…';
+      try {
+        await global.Cloud.testDirectConfig(next);
+        global.Cloud.saveDirectConfig(next);
+        await loadModels();
+        closeApiModal();
+        toast('API 连接成功，已保存并切换为实时批改模式');
+      } catch (err) {
+        toast(err.message || '连接测试失败', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '测试并保存';
+      }
+    });
+    $('#btnClearApi').addEventListener('click', async () => {
+      global.Cloud.clearDirectConfig();
+      $('#apiKeyInput').value = '';
+      await loadModels();
+      toast('已清除本地保存的 API Key');
+    });
+    $('#btnModalDemo').addEventListener('click', () => {
+      closeApiModal();
+      runDemoPreview();
+    });
 
     // 主流程
     $('#btnAnalyze').addEventListener('click', () => analyze());
+    $('#btnDemoPreview').addEventListener('click', runDemoPreview);
     $('#btnCancelAnalyze').addEventListener('click', () => {
       if (state.analyzeCtrl) state.analyzeCtrl.abort();
     });

@@ -9,7 +9,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="交卷官 · 交之前先自己批一遍" />
 <meta property="og:description" content="把你的交付物贴进来，AI 按评分标准逐维打分、找红牌、给原文证据，还能顺手补齐缺的那份文档。" />
-<meta property="og:image" content="https://handin-check.app.workbuddy.host/assets/og.png" />
+<meta property="og:image" content="assets/og.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23c0392b'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23fff' font-family='serif'%3E%E6%89%B9%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="assets/css/style.css" />
 </head>
@@ -31,6 +31,10 @@
         <option value="">加载中…</option>
       </select>
     </label>
+    <button class="ghost-btn small api-pill" id="btnApiConfig" type="button" title="配置通义千问或 OpenAI 兼容 API Key">
+      <i class="api-dot" aria-hidden="true"></i>
+      <span id="apiConfigLabel">API 配置</span>
+    </button>
     <button class="ghost-btn" id="btnSample" type="button">看看示例</button>
   </div>
 </header>
@@ -92,7 +96,8 @@
             <span>开始批改</span>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <p class="submit-note">不登录、不注册、不保存你的内容 · 一次批改约 20–40 秒</p>
+          <button class="ghost-btn small" id="btnDemoPreview" type="button">免 Key 演示预览</button>
+          <p class="submit-note">支持千问 / OpenAI 兼容接口或服务端代理 · 一次批改约 15–35 秒</p>
         </div>
       </div>
 
@@ -137,6 +142,11 @@
         <button class="ghost-btn small" id="btnCopyReport" type="button">复制结论</button>
         <button class="ghost-btn small" id="btnDownloadReport" type="button">下载报告 .md</button>
       </div>
+    </div>
+
+    <div class="demo-banner" id="demoBanner" hidden>
+      <span><b>演示预览模式</b> · 当前展示的是示例材料的预生成报告。填入千问 / OpenAI Key 即可对任意真实材料实时 AI 批改。</span>
+      <button class="ghost-btn small" id="btnBannerConfig" type="button">配置 Key 真批改</button>
     </div>
 
     <div class="card score-card">
@@ -211,12 +221,55 @@
 
 <footer class="footer">
   <p>交卷官 · AI 批改仅供参考，最终以人工评审为准。</p>
-  <p class="footer-dim">内容仅用于本次批改，不写入任何数据库 · 模型服务由托管云服务转发，前端不含任何密钥</p>
+  <p class="footer-dim">材料不写入第三方数据库 · 自填 API Key 仅存本机浏览器 localStorage · 源码不含任何硬编码密钥</p>
 </footer>
+
+<div class="modal-backdrop" id="apiModal" hidden role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+  <div class="card modal-card">
+    <div class="modal-head">
+      <h2 id="apiModalTitle">配置 AI 模型接口</h2>
+      <button class="ghost-btn small" id="btnCloseModal" type="button" aria-label="关闭">✕</button>
+    </div>
+    <p class="modal-desc" id="apiModalDesc">
+      未检测到服务端环境变量代理时，可在此填写你自己的 <strong>通义千问（阿里云百炼）</strong> 或 OpenAI 兼容 API Key，直接发起真实 AI 批改与追问。
+    </p>
+    <div class="field">
+      <label class="field-label" for="apiPreset">服务商</label>
+      <select id="apiPreset" class="modal-select">
+        <option value="qwen">通义千问（阿里云百炼 DashScope）</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="openai">OpenAI</option>
+        <option value="custom">自定义 OpenAI 兼容接口</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="apiBaseUrl">Base URL</label>
+      <input id="apiBaseUrl" type="text" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+    </div>
+    <div class="field">
+      <div class="field-head">
+        <label class="field-label" for="apiKeyInput">API Key</label>
+        <button class="link-btn" id="btnToggleKeyVis" type="button">显示</button>
+      </div>
+      <input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-..." />
+      <p class="hint modal-hint" id="apiKeyHint"></p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="apiModelInput">默认模型</label>
+      <input id="apiModelInput" type="text" placeholder="qwen-plus" />
+    </div>
+    <div class="modal-actions">
+      <button class="primary-btn small" id="btnSaveApi" type="button">测试并保存</button>
+      <button class="ghost-btn small" id="btnClearApi" type="button">清除本地 Key</button>
+      <button class="ghost-btn small" id="btnModalDemo" type="button">先看演示预览</button>
+    </div>
+    <p class="modal-safe">安全说明：Key 仅保存在当前浏览器 localStorage（<code>handin.api.v1</code>），绝不上传到代码仓库。</p>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="assets/vendor/workbuddy-cloud-sdk.js"></script>
 <script src="assets/js/config.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/cloud.js"></script>
