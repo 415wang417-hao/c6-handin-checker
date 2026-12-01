@@ -4,9 +4,10 @@
 
 把你做的东西（README、提交说明、AI 日志、复盘……能贴的都行）贴进网页，**交卷官**会按评分标准逐维对照，给出：总分与等级、五维雷达、红牌预警、**能核对的原文证据**、以及「今天就能动手」的三条改法。缺文档？它顺手帮你把 AI 日志、AAR 复盘、拿来说明、README 的初稿写出来。
 
-- **在线使用**：https://handin-check.app.workbuddy.host/?sharecode=MSJYNJMJB7
-- **演示视频**：`王艺燃2025105400102_C6_demo.mp4`（39 秒，真实录屏）
-- **源码**：https://github.com/415wang417-hao/c6-handin-checker
+- **在线使用（GitHub Pages 主入口）**：https://415wang417-hao.github.io/c6-handin-checker/
+- **演示视频**：[王艺燃2025105400102_C6_demo.mp4](https://github.com/415wang417-hao/c6-handin-checker/blob/master/%E7%8E%8B%E8%89%BA%E7%87%832025105400102_C6_demo.mp4)（38 秒真实录屏，含桌面与移动端验证）
+- **运行截图**：[桌面与移动端截图](https://github.com/415wang417-hao/c6-handin-checker/tree/master/assets/screenshots)（[首页](./assets/screenshots/01-home.png) / [判决书](./assets/screenshots/04-report-top.png) / [移动端](./assets/screenshots/11-mobile-report.png)）
+- **源码仓库**：https://github.com/415wang417-hao/c6-handin-checker
 
 ---
 
@@ -29,9 +30,10 @@
 | 红牌预警 | 核心交付物缺失、无 AI 日志、一句话指令直接提交……这些不是扣几分，是评审会停在这里 |
 | 补齐文档 | 基于你的材料生成 AI 日志 / AAR 复盘 / 拿来说明 / README 草稿，需要你确认的地方标 `[[待你确认]]`，可直接下载 `.md` |
 | 追问评审官 | 记得刚才那份判决，可以问「这一维为什么只给 3 分」「给我更狠的改法」；你补了新证据它会改判 |
-| 报告带走 | 一键复制结论 / 下载 `体检报告.md` |
+| 三引擎 AI 接入 | ① 服务端环境变量代理（`/api/chat`）；② 浏览器直连千问 / DeepSeek / OpenAI（自填 Key，仅存 `localStorage`）；③ 托管云数据面；另提供「免 Key 演示预览」 |
+| 报告带走 | 一键复制结论 / 下载 `交卷官_体检报告_YYYYMMDD.md` |
 
-**不需要注册登录**，打开就能用；手机上也能用。
+**不需要注册登录**，打开就能用；手机浏览器（390px 实测）同样可用。
 
 ---
 
@@ -45,83 +47,110 @@ AI 不是「有个按钮点了会出字」，而是整个产品的判断中枢�
 4. **生成缺失文档**：把材料里的碎片重新组织成能交的文档，并显式标出「只有你知道」的空位
 5. **持续对话**：追问时记得判决、能给具体改法、会因新证据改判
 
-技术上，所有模型调用走**托管云服务的数据面**（`cloud.llm.chat.completions`，流式 SSE）。前端代码里没有任何 API Key：`publishableKey` 只用来标识「是哪个应用」，服务端还会校验请求来源。
+**密钥安全**：源码与前端代码中**绝不硬编码任何 API Key**。支持三种安全方式：① 通过 Vercel / 本地 `server/server.js` 读取环境变量 `DASHSCOPE_API_KEY`；② 用户在浏览器弹窗中自行填入千问 / OpenAI Key（仅存本机 `localStorage`）；③ WorkBuddy 托管云数据面（仅限登记域名）。
 
 ---
 
 ## 技术方案
 
-```
-纯前端（无构建步骤）
-├── index.html            三屏结构：交卷 / 批阅中 / 判决书
-├── assets/css/style.css  自写设计系统（纸面 · 墨色 · 朱红），无 UI 框架
-└── assets/js
-    ├── config.js         云服务公开配置（endpoint / publishableKey）
-    ├── cloud.js          SDK 初始化、模型列表、流式对话封装、错误码翻译
-    ├── prompts.js        评分标准数据 + 三套提示词（评审 / 写文档 / 追问）
-    ├── report.js         JSON 容错解析、字段校正、雷达图与判决书渲染、Markdown 导出
-    ├── ui.js             Markdown 渲染、剪贴板、下载、提示条
-    └── app.js            状态机、批改流程、文档生成、追问
+```text
+c6-handin-checker/
+├── app/                              静态前端（无构建步骤，可直接部署 GitHub Pages）
+│   ├── index.html                    三屏结构：交卷 / 批阅中 / 判决书 + API 配置弹窗
+│   ├── assets/css/style.css          自写设计系统（纸面 · 墨色 · 朱红），含响应式断点
+│   ├── assets/vendor/                本地打包的 WorkBuddy Cloud SDK（摆脱外部 CDN 超时）
+│   └── assets/js/
+│       ├── config.js                 云服务公开配置 + 千问/DeepSeek/OpenAI 预设
+│       ├── cloud.js                  三引擎适配（proxy / workbuddy / direct SSE）、错误翻译
+│       ├── prompts.js                评分标准数据 + 三套提示词 + 演示预览样例
+│       ├── report.js                 JSON 容错解析、总分反算、SVG 雷达图与报告导出
+│       ├── ui.js                     Markdown 渲染、剪贴板、下载、提示条
+│       └── app.js                    状态机、批改流程、文档生成、追问、API 配置弹窗
+├── api/                              Vercel Serverless Functions（读取环境变量代理）
+│   ├── _shared.js                    公共请求校验与 SSE 流式转发
+│   ├── health.js                     探活与模型配置状态
+│   ├── models.js                     返回可用模型列表
+│   └── chat.js                       流式对话代理端点
+├── server/
+│   └── server.js                     零依赖本地 Node 全栈服务（托管 app/ + /api/*）
+├── .github/workflows/pages.yml       GitHub Pages 自动构建与部署工作流
+├── vercel.json                       Vercel 静态目录与 /api 路由配置
+├── .env.example                      环境变量示例（真实 .env 已写入 .gitignore）
+└── docs/自检报告_交卷官批改自己.md    用交卷官批改自身完整交付物的自检报告
 ```
 
 **几个刻意的取舍：**
 
-- **不上框架**：三屏页面，vanilla JS 更小更快，首屏 FCP 约 0.4s（CDN 上的 SDK 是唯一较重资源）
-- **不上 Tailwind**：想让视觉像一张真的纸，自写 CSS 变量比改工具类更快
-- **流式而非一次性**：模型只支持流式；批改阶段显示进度步骤，写文档和追问时逐字上屏
-- **解析留后手**：模型返回的 JSON 可能带围栏、尾逗号、被截断——先修复再解析，失败自动重试一次，仍失败就明确告知而不是白屏
-- **总分以维度反算**：模型偶尔会自己另算一个总分，页面上「总分 18 / 维度合计 28」是最伤可信度的错，所以总分一律由各维分数折算
+- **不上前端构建框架**：纯静态原生 JS + 自写 CSS 变量，GitHub Pages 加载快、零打包复杂度
+- **本地打包 SDK + 多引擎兜底**：v2 实测发现 `cdn.jsdelivr.net` 在部分网络环境下会超时导致 `SDK_LOAD_FAILED`，遂改为本地存放 `workbuddy-cloud-sdk.js`，并新增阿里云百炼千问直连与 `/api/chat` 环境变量代理
+- **流式而非一次性**：批改阶段展示扫描动画与字数进度，写文档与追问流式输出（追问流式期 `plainize()` 去 Markdown 记号，结束后整体渲染 HTML）
+- **总分由维度反算**：模型偶发「总分与维度合计矛盾」，因此总分一律由各维分数折算
 
 ---
 
-## 本地运行
+## 本地运行与部署
 
-纯静态，无需安装依赖：
+### 方式一：本地全栈运行（免填 Key，环境变量代理）
+
+需要 Node.js 18+：
+
+```bash
+cp .env.example .env
+# 在 .env 中填入 DASHSCOPE_API_KEY=你的千问密钥
+npm start
+# 打开 http://127.0.0.1:8080
+
+# 运行本地自检脚本（验证静态资源、本地 SDK 与 /api 探活）：
+npm run verify
+```
+
+### 方式二：纯静态运行（浏览器自填 Key 或免 Key 演示预览）
 
 ```bash
 cd app
 python -m http.server 8080
-# 打开 http://localhost:8080
+# 打开 http://localhost:8080，点击右上角「配置 Key」填入千问/OpenAI Key，或直接点「免 Key 演示预览」
 ```
 
-> 注意：模型服务会校验请求来源域名，**从 localhost 打开时批改会失败**（这是预期的安全行为）。要完整体验请用上面的在线地址。
+### 方式三：部署到 Vercel（免填 Key 公开访问）
 
-重新部署：把 `app/` 目录发布为静态站点即可（本项目的线上地址由 WorkBuddy 应用发布提供）。
+在 Vercel 导入本仓库 `415wang417-hao/c6-handin-checker`，在 Project Settings → Environment Variables 中配置 `DASHSCOPE_API_KEY` 即可直接上线（`vercel.json` 与 `api/` 已就绪）。
 
 ---
 
-## 目录结构
+## 目录结构（固定提交文件夹）
 
-```
+```text
 王艺燃_C6_交卷官/
-├── app/                        可部署的应用源码
-│   ├── index.html
-│   └── assets/{css,js,og.png}
-├── assets/screenshots/         运行截图（桌面 + 移动端）
+├── 00_先看这里_提交清单与使用指南.md
+├── 交卷官（在线使用）.url
+├── README.md
+├── LICENSE
+├── app/
+├── api/
+├── server/
+├── assets/screenshots/
+├── docs/
+│   ├── selfcheck.png
+│   └── 自检报告_交卷官批改自己.md
 ├── 王艺燃2025105400102_C6_app链接.md
 ├── 王艺燃2025105400102_C6_demo.mp4
 ├── 王艺燃2025105400102_C6_repo链接.md
 ├── 王艺燃2025105400102_C6_AI日志.md
 ├── 王艺燃2025105400102_C6_拿来说明.md
-├── 王艺燃2025105400102_C6_AAR复盘.md
-└── README.md
+└── 王艺燃2025105400102_C6_AAR复盘.md
 ```
 
 ---
 
 ## 已知限制
 
-- **只吃文本**：`.md / .txt / .js / .py` 等文本文件可直接拖入；PDF、图片里的信息需要你自己粘成文字
+- **只吃文本**：`.md / .txt / .js / .py / .json / .csv / .html` 等文本文件可直接拖入；PDF、图片里的内容需要手动粘成文字
 - **材料长度上限 14000 字**，超出会截断（并在提示里告知模型）
-- **没有账号体系**：报告不落库，刷新即散；要留档请下载 `.md`（这是隐私上的选择，也是当前版本的功能缺口）
-- **判断仅供参考**：AI 会看错，尤其是它没见过你真实过程的时候；分数不等于最终评审
-- 单次批改 20–40 秒，取决于材料长度与模型负载
+- **没有账号与云端落库**：报告刷新即散，要留档请点击「下载报告 .md」
+- **AI 判断仅供参考**：尤其是它没看到你真实线下过程的时候，分数不等于最终人工评审
 
 ---
-
-## 提交历史说明
-
-仓库的提交历史在交付前按模块整理成 4 个提交（骨架 / 云服务与提示词 / 报告渲染 / 交互与流程），并非逐分钟的真实快照；开发过程中的真实迭代与返工记录见 `王艺燃2025105400102_C6_AI日志.md` 与 `AAR复盘.md`。
 
 ## License
 
